@@ -43,3 +43,40 @@ COPY . /app
 # se novas dependencias, ok essas são descarregadas
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --frozen ;
+
+# Stage 2 - Estágio Final
+FROM debian:trixie-slim AS development
+
+# Nao sqalvar nada no buffer, tudo em tempo real
+ENV PYTHONUNBUFFERED=1
+
+# Correr ao buildar a imagem (no container) - from debian 
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends build-essential \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/* ;
+
+# crio user python e a home
+RUN groupadd --gid 1000 python \
+  && useradd --uid 1000 --gid python --shell /bin/bash --create-home python ;
+
+# copiar infos da build anterior (chown), permissoes da pasta python para as permissos do python e não do root
+COPY --from=builder --chown=python:python /python /python
+# copiar infos da build anterior (chown), permissoes da pasta app para as permissos do python e não do root - dar um ls -lah after build
+COPY --from=builder --chown=python:python /app /app
+
+WORKDIR /app
+
+# Para adicionar o venv no path para acesso aos binarios do projeto: PATH="/app/.venv/bin/:$PATH"
+# Assim, o python fica global na app (salvo no container after build)
+ENV PATH="/app/.venv/bin/:${PATH}"
+
+# user criado anteriormente fica setted
+# so pode mexer em pastas que tem permissoes (no caso app)
+USER python
+
+# Set a empty
+ENTRYPOINT []
+
+# para correr a app e localhost ser redirecionado para o container
+CMD ["uvicorn", "--host", "0.0.0.0", "--port", "8000", "src.docker.main:app"]
