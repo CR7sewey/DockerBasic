@@ -21,5 +21,5 @@ async def home2() -> dict[str, str | int]:
   return {
     "message": "Hello, world 2!",
     "now": datetime.now(tz=UTC).isoformat(),
-    "counter": 1,
+    "counter": 2,
   }
